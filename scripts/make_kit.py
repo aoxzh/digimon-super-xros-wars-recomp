@@ -160,16 +160,28 @@ def export_git(repo: str, commit: str, dest: Path, cache: Path) -> None:
         tar.extractall(dest, filter="data")
     tree = subprocess.run(["git", "-C", str(local), "ls-tree", "-r", commit],
                           check=True, capture_output=True, text=True).stdout
+    urls = {}
+    gitmodules = subprocess.run(["git", "-C", str(local), "show", f"{commit}:.gitmodules"],
+                                capture_output=True, text=True)
+    if gitmodules.returncode == 0:
+        current = None
+        for raw in gitmodules.stdout.splitlines():
+            line = raw.strip()
+            if line.startswith("path"):
+                current = line.split("=", 1)[1].strip()
+            elif line.startswith("url") and current:
+                urls[current] = line.split("=", 1)[1].strip()
     for line in tree.splitlines():
         meta, path = line.split("\t", 1)
         mode, kind, sub_commit = meta.split()
         if kind != "commit":
             continue
         sub = local / path
-        if not (sub / ".git").exists():
-            subprocess.run(["git", "-C", str(local), "-c", "protocol.file.allow=always",
-                            "submodule", "update", "--init", "--", path], check=True)
-        export_git(str(sub), sub_commit, dest / path, cache)
+        # A checked-out submodule is used as is; otherwise clone it by URL.
+        source = str(sub) if (sub / ".git").exists() else urls.get(path)
+        if not source:
+            raise SystemExit(f"no URL for submodule {path} in {repo}")
+        export_git(source, sub_commit, dest / path, cache)
 
 
 def run(cmd: list, env: dict | None = None, cwd: Path | None = None) -> None:
