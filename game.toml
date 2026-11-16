@@ -1,0 +1,38 @@
+# Digimon Story: Super Xros Wars Red (Japan, TLTJ revision 0) runner settings.
+# The runner refuses any other cartridge before applying these settings.
+
+[game]
+name = "Digimon Story Super Xros Wars Red"
+id = "TLTJ"
+region = "JPN"
+revision = 0
+rom = "SXW.nds"
+rom_size = 0x04000000
+sha1 = "aee7dadd31becf0b33c5ac857a2c13978cb16bec"
+sha256 = "8cdef262651828658a22b62c94ea0fc3e9509b09ede80de564d347eb4302cc94"
+
+[display]
+# Top screen: story and battle. Bottom screen: touch UI.
+screen_layout = "stacked"
+supersampling = 1
+antialiasing = 0
+
+[system]
+startup_mode = "automatic"
+
+[cartridge]
+# 64 KiB EEPROM (melonDS cartridge database entry for TLTJ: SaveMemType 3).
+save_type = "eeprom"
+save_size = 65536
+
+[arm9]
+rom_offset = 0x00004000
+entry_pc = 0x02000800
+load_address = 0x02000000
+size = 0x00117C38
+
+[arm7]
+rom_offset = 0x000CC600
+entry_pc = 0x02380000
+load_address = 0x02380000
+size = 0x00026488

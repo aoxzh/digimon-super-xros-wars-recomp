@@ -1,0 +1,17 @@
+# Build output and caches. Anything built from a ROM contains translated game
+# code and must never be committed.
+/dist/
+/.kit-cache/
+/game/
+/rom/
+/save/
+generated/
+__pycache__/
+*.pyc
+
+# Game and console data never enters this repository.
+*.nds
+*.sav
+*.dsv
+bios*.bin
+firmware*.bin

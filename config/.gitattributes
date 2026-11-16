@@ -1,0 +1,4 @@
+# Keep the promotion policy and its reviewed address seeds stable across checkouts.
+promotion.json text eol=lf
+tier3-main-arm9-seeds.json text eol=lf
+tier3-arm7-alias-seeds.json text eol=lf

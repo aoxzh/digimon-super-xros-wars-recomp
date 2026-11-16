@@ -1,0 +1,2 @@
+# Keep patch bytes exact: some framework sources use CRLF line endings.
+*.patch -text

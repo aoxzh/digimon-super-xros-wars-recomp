@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "title": "SXW Red Japan TLTJ revision 0",
+  "rom_sha1": "aee7dadd31becf0b33c5ac857a2c13978cb16bec",
+  "bank_prefix": "sxwcov",
+  "shards": 2,
+  "main_image_promotion": true,
+  "main_image": {
+    "bank": "sxwcov_arm9_maincoveraged",
+    "seed_file": "tier3-main-arm9-seeds.json",
+    "seed_sha256": "5f0f48b13173bff843ffe33709f5ec019e7e4087eebcf94ff6fc9678423eacd8",
+    "seed_count": 10954,
+    "shards": 4
+  },
+  "arm7_aliases": {
+    "seed_file": "tier3-arm7-alias-seeds.json",
+    "seed_sha256": "80ede589b626ea76974faf297d044845530bb4653af2e102d798970413a8f488",
+    "codegen_options": ["--validate-live-bytes", "--inline-leaf-max-insns", "0"]
+  },
+  "input_sha256": {
+    "arm7.bin": "192c705d5fa2af4611e553df54d726d6516bf68ad845fb03cc62eb1923abbb87",
+    "arm9.bin": "2254e37896f380d44e01f134a12373a17ea9a73a6280afcbbbc8c9f89d88e47e",
+    "overlays.json": "b833dc59a139ff53a820c53ddcb2fee59eb8a883651cf14b6d7088c4870f462b",
+    "overlays/arm9_overlay_000.bin": "94662b29207e953101697583541289b805b497d7fbd58d33006f3c68fea1ddb9",
+    "overlays/arm9_overlay_001.bin": "e195ec562699a37908eabb9663082b98190658151907383a83c1c98892683115",
+    "overlays/arm9_overlay_002.bin": "179db8080c9ac3b091b58487def33f419eddc9dcaebe1090833e381e2319166e",
+    "overlays/arm9_overlay_003.bin": "26ad5a3969f6eeb79af5a1226ae867f452a96e07bb0c56465dea0a88b8ee31dd",
+    "overlays/arm9_overlay_004.bin": "f1b1b5280ee7055d4a68b67812cb5a742222dde7d175a7118ab21caea9b430d0",
+    "overlays/arm9_overlay_005.bin": "96f04b8f3f0bd5ffb0f22384aeb3208a94508180e5f08695fc35333b40e1f5de"
+  }
+}
