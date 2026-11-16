@@ -5,7 +5,10 @@
  * bundled build (kit\python + kit\port\tools\build_game.py) with a progress
  * window, then start the game. Later starts go straight to the game.
  *
- *   "Digimon Super Xros Wars Recomp.exe" [--rebuild] [path\to\rom.nds] [runner args...]
+ *   "Digimon Super Xros Wars Recomp.exe" [--rebuild] [--android] [path\to\rom.nds] [runner args...]
+ *
+ * --android builds android\DigimonSuperXrosWarsRecomp.apk for the player's own
+ * phone instead of starting the game ("Build Android APK.cmd" passes it).
  *
  * Folder layout next to this exe:
  *   kit\   bundled toolchain and sources (shipped)
@@ -189,18 +192,22 @@ static LRESULT CALLBACK wndproc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
     return DefWindowProcW(w, m, wp, lp);
 }
 
-static BOOL run_build(HINSTANCE inst) {
-    wchar_t python[MAX_PATH], script[MAX_PATH], cmd[4 * MAX_PATH + 256];
+/* Runs a kit\port\tools script with a progress window. Returns TRUE on success. */
+static BOOL run_tool(HINSTANCE inst, const wchar_t *tool, const wchar_t *args, const wchar_t *title,
+                     const wchar_t *intro_text, const wchar_t *log_path) {
+    wchar_t python[MAX_PATH], script[MAX_PATH], cmd[8 * MAX_PATH + 512];
     join(python, g_kit, L"python\\python.exe");
-    join(script, g_kit, L"port\\tools\\build_game.py");
+    swprintf(script, MAX_PATH, L"%ls\\port\\tools\\%ls", g_kit, tool);
+    g_cancelled = FALSE;
+    g_exit_code = 1;
+    g_error[0] = 0;
     if (!file_exists(python) || !file_exists(script)) {
         error_box(L"The kit folder is incomplete. Unzip the whole download again "
                   L"(keep the kit folder next to this program).");
         return FALSE;
     }
-    swprintf(cmd, sizeof cmd / sizeof cmd[0],
-             L"\"%ls\" -I -X utf8 \"%ls\" --kit \"%ls\" --rom \"%ls\" --out \"%ls\" --progress",
-             python, script, g_kit, g_rom, g_game);
+    swprintf(cmd, sizeof cmd / sizeof cmd[0], L"\"%ls\" -I -X utf8 \"%ls\" %ls --progress",
+             python, script, args);
 
     SECURITY_ATTRIBUTES sa = {sizeof sa, NULL, TRUE};
     HANDLE rd, wr;
@@ -240,13 +247,14 @@ static BOOL run_build(HINSTANCE inst) {
     wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
     wc.lpszClassName = L"SxwLauncher";
     wc.hIcon = LoadIconW(inst, MAKEINTRESOURCEW(1));
-    RegisterClassW(&wc);
+    static BOOL registered = FALSE;
+    if (!registered) registered = RegisterClassW(&wc) != 0;
     UINT dpi = GetDpiForSystem();
 #define S(v) MulDiv((v), dpi, 96)
     RECT r = {0, 0, S(480), S(170)};
     DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
     AdjustWindowRect(&r, style, FALSE);
-    g_wnd = CreateWindowW(wc.lpszClassName, APP_TITLE L" - first start", style,
+    g_wnd = CreateWindowW(wc.lpszClassName, title, style,
                           CW_USEDEFAULT, CW_USEDEFAULT, r.right - r.left, r.bottom - r.top,
                           NULL, NULL, inst, NULL);
     NONCLIENTMETRICSW ncm;
@@ -254,7 +262,7 @@ static BOOL run_build(HINSTANCE inst) {
     SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof ncm, &ncm, 0);
     g_font = CreateFontIndirectW(&ncm.lfMessageFont);
     HWND intro = CreateWindowW(L"STATIC",
-        L"Building the game from your ROM. This happens once and takes a few minutes.",
+        intro_text,
         WS_CHILD | WS_VISIBLE, S(16), S(14), S(448), S(20), g_wnd, NULL, inst, NULL);
     g_status = CreateWindowW(L"STATIC", L"Starting...", WS_CHILD | WS_VISIBLE,
                              S(16), S(46), S(448), S(20), g_wnd, (HMENU)IDC_STATUS, inst, NULL);
@@ -283,15 +291,66 @@ static BOOL run_build(HINSTANCE inst) {
     if (g_cancelled) return FALSE;
     if (g_exit_code != 0) {
         wchar_t text[2048];
-        wchar_t log[MAX_PATH];
-        join(log, g_game, L"build.log");
-        if (wcsstr(g_error, L"not supported")) DeleteFileW(g_rom);
         swprintf(text, 2048, L"The build did not finish.\n\n%ls\n\nDetails: %ls",
-                 g_error[0] ? g_error : L"(no message)", log);
+                 g_error[0] ? g_error : L"(no message)", log_path);
         error_box(text);
         return FALSE;
     }
     return TRUE;
+}
+
+static BOOL run_build(HINSTANCE inst) {
+    wchar_t args[4 * MAX_PATH + 64], log[MAX_PATH];
+    swprintf(args, sizeof args / sizeof args[0], L"--kit \"%ls\" --rom \"%ls\" --out \"%ls\"",
+             g_kit, g_rom, g_game);
+    join(log, g_game, L"build.log");
+    BOOL ok = run_tool(inst, L"build_game.py", args, APP_TITLE L" - first start",
+                       L"Building the game from your ROM. This happens once and takes a few minutes.",
+                       log);
+    if (!ok && wcsstr(g_error, L"not supported")) DeleteFileW(g_rom);
+    return ok;
+}
+
+/* Builds android\DigimonSuperXrosWarsRecomp.apk for the player's own phone. */
+static int build_apk(HINSTANCE inst) {
+    wchar_t tools[MAX_PATH], outdir[MAX_PATH], sdk_marker[MAX_PATH], log[MAX_PATH], apk[MAX_PATH];
+    join(tools, g_base, L"android-tools");
+    join(outdir, g_base, L"android");
+    join(sdk_marker, tools, L"sdk\\ndk");
+    join(log, outdir, L"android-build.log");
+    join(apk, outdir, L"DigimonSuperXrosWarsRecomp.apk");
+    BOOL first = GetFileAttributesW(sdk_marker) == INVALID_FILE_ATTRIBUTES;
+    const wchar_t *question = first
+        ? L"Build an Android APK of the game for your own phone.\n\n"
+          L"The first time, this downloads Java, Gradle and the Android SDK/NDK from their official "
+          L"sources (about 3 GB, kept in android-tools\\) and takes 10-20 minutes. Later builds are "
+          L"much faster.\n\n"
+          L"By choosing Yes you accept the Android SDK License Agreement:\n"
+          L"https://developer.android.com/studio/terms\n\n"
+          L"The APK contains the game. Install it only on your own device and never share it.\n\n"
+          L"Continue?"
+        : L"Build (or rebuild) the Android APK for your own phone?\n\n"
+          L"The APK contains the game. Install it only on your own device and never share it.";
+    if (MessageBoxW(NULL, question, APP_TITLE, MB_YESNO | MB_ICONQUESTION) != IDYES) return 0;
+    CreateDirectoryW(outdir, NULL);
+    wchar_t args[6 * MAX_PATH + 128];
+    swprintf(args, sizeof args / sizeof args[0],
+             L"--kit \"%ls\" --game \"%ls\" --out \"%ls\" --tools \"%ls\" --accept-android-licenses",
+             g_kit, g_game, outdir, tools);
+    if (!run_tool(inst, L"build_android.py", args, APP_TITLE L" - Android APK",
+                  L"Building the Android app. The first time includes a large download.", log))
+        return 1;
+    wchar_t text[1024];
+    swprintf(text, 1024,
+             L"The APK is ready:\n%ls\n\n"
+             L"1. Copy it to your phone and install it (allow installing from this source).\n"
+             L"2. Copy your ROM to the phone too; the app asks for it on first start.\n\n"
+             L"Android 9 or newer, 64-bit ARM. Experimental: please report problems.", apk);
+    MessageBoxW(NULL, text, APP_TITLE, MB_OK | MB_ICONINFORMATION);
+    wchar_t sel[MAX_PATH + 16];
+    swprintf(sel, MAX_PATH + 16, L"/select,\"%ls\"", apk);
+    ShellExecuteW(NULL, L"open", L"explorer.exe", sel, NULL, SW_SHOWNORMAL);
+    return 0;
 }
 
 static int launch_game(int argc, wchar_t **argv, int first_extra) {
@@ -367,9 +426,13 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmdline, int show) {
     int argc = 0;
     wchar_t **argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     int next = 1;
-    BOOL rebuild = FALSE;
+    BOOL rebuild = FALSE, android = FALSE;
     wchar_t chosen[MAX_PATH] = L"";
-    if (next < argc && wcscmp(argv[next], L"--rebuild") == 0) { rebuild = TRUE; next++; }
+    for (; next < argc; next++) {
+        if (wcscmp(argv[next], L"--rebuild") == 0) rebuild = TRUE;
+        else if (wcscmp(argv[next], L"--android") == 0) android = TRUE;
+        else break;
+    }
     if (next < argc) {
         size_t n = wcslen(argv[next]);
         if (n > 4 && _wcsicmp(argv[next] + n - 4, L".nds") == 0) wcsncpy(chosen, argv[next++], MAX_PATH - 1);
@@ -406,5 +469,6 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmdline, int show) {
     if (rebuild || !build_is_current()) {
         if (!run_build(inst)) return 1;
     }
+    if (android) return build_apk(inst);
     return launch_game(argc, argv, next);
 }

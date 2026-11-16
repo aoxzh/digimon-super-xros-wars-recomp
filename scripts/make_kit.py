@@ -292,11 +292,12 @@ def main() -> int:
 
     log("port tools")
     port = kit / "port"
-    for rel in ("tools/build_game.py", "tools/prepare_sxw.py", "tools/promote_coverage.py",
-                "game.toml", "VERSION", "LICENSE"):
+    for rel in ("tools/build_game.py", "tools/build_android.py", "tools/prepare_sxw.py",
+                "tools/promote_coverage.py", "game.toml", "VERSION", "LICENSE", "kit.lock.json"):
         (port / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(REPO / rel, port / rel)
     copytree(REPO / "config", port / "config")
+    copytree(REPO / "android", port / "android")
 
     # --- prebuilt recompiler and launcher (built with the kit itself) -------
     llvm_bin = kit / "llvm-mingw/bin"
@@ -344,6 +345,10 @@ def main() -> int:
     for p in (kit / "python/Lib/site-packages").glob("ndspy-*.dist-info/**/LICENSE*"):
         shutil.copy2(p, lic / "ndspy-LICENSE.txt")
     shutil.copy2(REPO / "docs/RELEASE_README.txt", release / "README.txt")
+    (release / "Build Android APK.cmd").write_bytes(
+        b"@echo off\r\n"
+        b"rem Builds an APK of the game for your own phone (experimental).\r\n"
+        b'start "" "%~dp0' + APP.encode() + b'.exe" --android\r\n')
     (kit / "VERSION").write_text(version + "\n", encoding="utf-8")
 
     # Last line of defence: nothing game-derived may ever be packaged.

@@ -27,5 +27,25 @@
   "sdl3": {
     "url": "https://github.com/libsdl-org/SDL/releases/download/release-3.4.18/SDL3-devel-3.4.18-mingw.zip",
     "sha256": "cd98158c8d025a816f430a600b4e9526524e6219ee884ec72bd498b80fd3bf58"
+  },
+  "android": {
+    "jdk": {
+      "url": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21%2B9/OpenJDK17U-jdk_x64_windows_hotspot_17.0.21_9.zip",
+      "sha256": "98518ecf554465057ee5509462631deeee374bc368c12a411d225cd29381f84b"
+    },
+    "gradle": {
+      "url": "https://services.gradle.org/distributions/gradle-9.1.0-bin.zip",
+      "sha256": "a17ddd85a26b6a7f5ddb71ff8b05fc5104c0202c6e64782429790c933686c806"
+    },
+    "cmdline-tools": {
+      "url": "https://dl.google.com/android/repository/commandlinetools-win-16111833_latest.zip",
+      "sha1": "57d04f2d75eb8e8fffc5000a987e5de4b5a63e9d"
+    },
+    "sdk_packages": [
+      "platforms;android-35",
+      "build-tools;36.0.0",
+      "ndk;27.2.12479018",
+      "cmake;3.22.1"
+    ]
   }
 }

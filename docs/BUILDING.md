@@ -47,9 +47,21 @@ Leave out any tool option for a tool that is on `PATH`. The output is `game\nds_
 game/nds_runner.exe game/bios --interactive --freebios --rom path/to/your.nds --generated-firmware --boot direct --rtc-host --config game/game.toml --save-path save/SXW.sav
 ```
 
+## 4. Build the Android APK (optional)
+
+[`tools/build_android.py`](../tools/build_android.py) turns the Windows build into an APK, reusing `game\build\{system,recomp,promotion}`. It expects the framework laid out like the release kit (`kit\src\ndsrecomp`, `kit\src\recomp-ui`) and downloads anything missing:
+
+```bash
+python tools/build_android.py --kit kit --game game --out android --tools android-tools --android-sdk C:/Android/Sdk --accept-android-licenses
+```
+
+`--jdk` and `--gradle` reuse installed copies instead of downloading them. Versions and SHA-256 of the JDK, Gradle and the Android SDK packages are pinned in [`kit.lock.json`](../kit.lock.json) under `android`. The APK is written to `android\DigimonSuperXrosWarsRecomp.apk`; the full Gradle log is `android\android-build.log`. It contains the game, so do not share it. `--setup-only` downloads and verifies the toolchain without building, and `--abis arm64-v8a,x86_64` changes the target ABIs.
+
+The build runs through a temporary `subst` drive (highest free letter, Z first) because Ninja 1.10 in the SDK's CMake cannot handle paths longer than 260 characters; keep `--tools` and the kit on the same drive.
+
 ## Making the release zip
 
-[`scripts/make_kit.py`](../scripts/make_kit.py) assembles exactly what players download. The pieces are the launcher, a trimmed toolchain in `kit\`, the pinned and patched framework source, a prebuilt `nds_recompile.exe` and license texts.
+[`scripts/make_kit.py`](../scripts/make_kit.py) assembles exactly what players download. The pieces are the launcher, a trimmed toolchain in `kit\`, the pinned and patched framework source, a prebuilt `nds_recompile.exe`, the Android project with `Build Android APK.cmd`, and license texts.
 
 ```bash
 python scripts/make_kit.py --download

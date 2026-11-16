@@ -19,6 +19,10 @@
 
 构建需要的东西全部放在 zip 的 `kit\` 里：Python、clang/LLVM（llvm-mingw）、CMake、Ninja、SDL3 和框架源码。不需要另外安装任何东西，也不会联网下载。**也不需要 DS 的 BIOS 或固件 dump**，游戏用开源的 FreeBIOS 启动。
 
+## 安卓版（实验性）
+
+Windows 包可以在你的电脑上**为你自己的手机或平板生成 APK**。先正常完成一次首次启动，再运行 `Build Android APK.cmd`。第一次会从官方渠道下载 Java、Gradle 和 Android SDK/NDK（约 3 GB，需要同意 Android SDK 许可协议，用时 10–20 分钟）。把生成的 `android\DigimonSuperXrosWarsRecomp.apk` 和 ROM 一起拷到设备上安装，打开应用后按提示选择 ROM。APK 里含有游戏内容，所以我们不提供现成的下载，也请不要分享（需要 Android 9 以上、64 位 ARM）。
+
 ## 支持的 ROM
 
 | 项目 | 值 |
@@ -53,7 +57,7 @@
 
 **可玩（抢先体验）。** 下面这些已经在 Windows 上实际玩过并核对：启动、开场动画、标题画面、序章（地图、剧情对话、最初几场战斗含 3D 战斗画面、战斗结算）、在游戏内终端存档、重启后选「つづきからはじめる」继续游戏。
 
-还没有验证的：后续章节和完整通关、触摸精度、与其他模拟器的存档互通、Linux/macOS 版本、Wi-Fi、麦克风。遇到问题请到 [Issues](../../issues) 反馈。
+还没有验证的：后续章节和完整通关、触摸精度、与其他模拟器的存档互通、Linux/macOS 版本（安卓版为实验性）、Wi-Fi、麦克风。遇到问题请到 [Issues](../../issues) 反馈。
 
 ## 常见问题
 

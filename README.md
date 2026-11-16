@@ -5,6 +5,7 @@
 English | [日本語](README.ja.md) | [简体中文](README.zh-CN.md)
 
 [![Platform: Windows x64](https://img.shields.io/badge/platform-Windows%20x64-0078D6)](#play-on-windows)
+[![Android: build your own APK](https://img.shields.io/badge/Android-build%20your%20own%20APK-3DDC84)](#android-experimental)
 [![Status: playable early access](https://img.shields.io/badge/status-playable%20early%20access-orange)](#status)
 [![License: MIT (port) / noncommercial (framework)](https://img.shields.io/badge/license-MIT%20%2B%20PolyForm%20NC-lightgrey)](#license)
 
@@ -31,8 +32,21 @@ Windows SmartScreen may warn about an unsigned program. Choose *More info → Ru
 | `rom\` | Your ROM copy, `SXW.nds` (private) |
 | `game\` | The built game, `build.log`, `runner.log` (private) |
 | `save\` | Cartridge save `SXW.sav`, settings, save states |
+| `android-tools\` | Java, Gradle and the Android SDK/NDK, downloaded once (private) |
+| `android\` | The built APK, and `android-build.log` (private) |
 
 To rebuild, for example after an update, run the exe with `--rebuild` or delete `game\`. To change the ROM, delete `rom\SXW.nds`. Your save is kept.
+
+## Android (experimental)
+
+The Windows download can also build an **Android APK for your own phone or tablet**:
+
+1. Do the normal first start once, so the game is built.
+2. Run **`Build Android APK.cmd`**, or start the exe with `--android`.
+3. The first time, it downloads Java 17, Gradle and the Android SDK/NDK from their official sources (about 3 GB, kept in `android-tools\`) and asks you to accept the Android SDK License. Expect 10–20 minutes. Later builds are faster.
+4. Copy `android\DigimonSuperXrosWarsRecomp.apk` **and your ROM** to the device, install the APK and pick the ROM when the app asks.
+
+The APK contains the game, so it is built on your PC and never offered for download. Do not share it. It needs Android 9 or newer on 64-bit ARM, and uses software 3D, FreeBIOS and the touch screen as the DS bottom screen. Foldables and two-screen layouts are supported. The Android build is newer and less tested than Windows.
 
 ## Your ROM
 
@@ -101,7 +115,7 @@ Not yet verified or not implemented:
 - The game's six ARM9 **overlays** still run on a built-in interpreter. They make up about 2% of executed instructions on the tested route. The game loader rewrites this code at run time, so it cannot be compiled ahead of time from the ROM. See [How it works](docs/HOW_IT_WORKS.md).
 - **Touch accuracy** has not been measured.
 - Save files have not been tested for compatibility with emulators such as melonDS.
-- Linux and macOS releases do not exist yet. The engine builds on Linux, but no one has played that build.
+- Android is experimental (see above). Linux and macOS releases do not exist yet.
 - Wi-Fi and the microphone are not supported.
 
 ## How it works
@@ -132,8 +146,11 @@ Not yet. Red and Blue are separate ROMs, and each one needs its own verified bui
 **Where are my saves?**
 In `save\SXW.sav`, which is a standard 64 KiB DS EEPROM save. Settings and save states are stored next to it.
 
+**Is there an Android version?**
+Yes, experimental. The Windows download builds an APK for your own device from your ROM. See [Android](#android-experimental). No ready-made APK is offered, because it would contain the game.
+
 **Can I share the built game?**
-No. `game\` and `rom\` contain copyrighted code. Share the link to this page instead.
+No. `game\`, `rom\` and the APK contain copyrighted code. Share the link to this page instead.
 
 **Is it free? Can I sell it?**
 It is free and noncommercial. The framework it depends on is licensed for noncommercial use only.

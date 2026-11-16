@@ -15,3 +15,10 @@ __pycache__/
 *.dsv
 bios*.bin
 firmware*.bin
+/android-tools/
+/android/build/
+/android/app/build/
+/android/.gradle/
+/android/app/.cxx/
+/android/local.properties
+*.apk

@@ -32,6 +32,10 @@ of the DS BIOS that ships inside the framework.
 | [CPython](https://www.python.org/) via [python-build-standalone](https://github.com/astral-sh/python-build-standalone) | 3.12.16 | PSF License (plus bundled library licenses) | `kit/python/` |
 | [ndspy](https://github.com/RoadrunnerWMC/ndspy) | 4.2.0 | GPL-3.0 | `kit/python/Lib/site-packages/` |
 
+### Downloaded on demand for the Android build (not in the release)
+
+`Build Android APK` downloads these from their official sources into `android-tools\`, checks them against `kit.lock.json`, and uses them only on your PC: [Eclipse Temurin](https://adoptium.net/) JDK 17 (GPL-2.0 with Classpath Exception), [Gradle](https://gradle.org/) 9.1.0 (Apache-2.0), and the Android SDK command-line tools, platform, build-tools, NDK and CMake, which are covered by the [Android SDK License Agreement](https://developer.android.com/studio/terms) that you accept at that point. Gradle also fetches the Android Gradle Plugin and AndroidX libraries (Apache-2.0) from Google's Maven repository.
+
 License texts are in the release's `licenses/` folder; the framework and UI
 sources carry their own.
 

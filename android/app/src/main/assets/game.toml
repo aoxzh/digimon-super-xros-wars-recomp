@@ -1,0 +1,7 @@
+[game]
+name = "Digimon Story Super Xros Wars Red"
+sha1 = "aee7dadd31becf0b33c5ac857a2c13978cb16bec"
+
+[cartridge]
+save_type = "eeprom"
+save_size = 65536

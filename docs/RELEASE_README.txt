@@ -13,7 +13,10 @@ DS, Japan), built on your own PC from your own copy of the game.
 Esc opens the settings menu. Saves live in save\. Logs: game\build.log and
 game\runner.log.
 
-Never share the rom\ or game\ folders: they contain the game.
+Android (experimental): after the first start, run "Build Android APK.cmd" to build
+an APK for your own device. The first run downloads about 3 GB of Android tools.
+
+Never share the rom\, game\ or android\ folders: they contain the game.
 
 Not affiliated with Bandai Namco Entertainment, Nintendo, or Toei Animation.
 More: https://github.com/aoxzh/digimon-super-xros-wars-recomp
