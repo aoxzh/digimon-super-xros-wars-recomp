@@ -236,7 +236,7 @@ class IdentityTests(unittest.TestCase):
                 "rom_size": 0x03000000,
                 "base_rom_sha1": CLEAN_ROM_SHA1,
                 "rom_variant": "data-patch",
-                "port_version": "0.1.1",
+                "port_version": "0.1.2",
             }
             path.write_text(json.dumps(stamp), encoding="utf-8")
             self.assertEqual(binding_from_build_json(path)["sha1"], patched)
