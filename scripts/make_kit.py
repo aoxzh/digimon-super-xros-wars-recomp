@@ -293,7 +293,8 @@ def main() -> int:
     log("port tools")
     port = kit / "port"
     for rel in ("tools/build_game.py", "tools/build_android.py", "tools/prepare_sxw.py",
-                "tools/promote_coverage.py", "game.toml", "VERSION", "LICENSE", "kit.lock.json"):
+                "tools/promote_coverage.py", "tools/rom_identity.py", "game.toml",
+                "VERSION", "LICENSE", "kit.lock.json"):
         (port / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(REPO / rel, port / rel)
     copytree(REPO / "config", port / "config")

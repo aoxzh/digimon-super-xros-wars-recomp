@@ -2,6 +2,11 @@
 """Verify TLTJ (Digimon Story: Super Xros Wars Red JAPAN rev 0) and prepare
 ndsrecomp inputs.
 
+Accepts the retail dump and a translation patch of that dump. A patch may
+change text and graphics (and therefore the full-file hash and size). It must
+leave the ARM9 program, the ARM7 program and the overlays identical to the
+retail dump. The wrong game, the wrong region and a corrupt file are rejected.
+
 Decompresses and extracts ARM9 and ARM7, inventories every ARM9 overlay,
 and emits recompiler seed configs for the two main modules. Overlays stay on
 the runner's live-byte interpreter tier; the full inventory is written so later
@@ -13,7 +18,16 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import sys
 from pathlib import Path
+
+from rom_identity import (
+    RomRejected,
+    classify_variant,
+    inspect_header,
+    verify_prepared_programs,
+    write_identity,
+)
 
 try:
     import ndspy.codeCompression as code_compression
@@ -24,15 +38,6 @@ except ImportError as exc:
     ) from exc
 
 
-EXPECTED_ROM_SHA1 = "aee7dadd31becf0b33c5ac857a2c13978cb16bec"
-EXPECTED_ROM_SHA256 = (
-    "8cdef262651828658a22b62c94ea0fc3e9509b09ede80de564d347eb4302cc94"
-)
-EXPECTED_ROM_SIZE = 0x04000000
-EXPECTED_GAME_CODE = b"TLTJ"
-EXPECTED_TITLE = b"DXWTWILIGHT_"
-EXPECTED_REVISION = 0
-
 # Overlays that load at or above this address target DSi-exclusive memory and
 # are never mapped when the cartridge boots as a DS title.
 DS_MAIN_RAM_LIMIT = 0x02400000
@@ -40,6 +45,12 @@ DS_MAIN_RAM_LIMIT = 0x02400000
 
 def sha1(data: bytes) -> str:
     return hashlib.sha1(data).hexdigest()
+
+
+def reject(message: str) -> None:
+    """One line on stdout. build_game.py turns it into the launcher's error dialog."""
+    print(f"SXW_REJECT {message}", flush=True)
+    raise SystemExit(1)
 
 
 def toml_string(value: str) -> str:
@@ -94,42 +105,30 @@ def main() -> int:
     )
     args = parser.parse_args()
 
+    file_size = args.rom.stat().st_size
+    with args.rom.open("rb") as handle:
+        header = handle.read(0x200)
+    try:
+        inspect_header(header, file_size)
+    except RomRejected as exc:
+        reject(str(exc))
     rom_bytes = args.rom.read_bytes()
+    if len(rom_bytes) != file_size:
+        reject("this ROM is not supported. The file changed while it was being read.")
     digest = sha1(rom_bytes)
-    import hashlib as _hashlib
+    sha256 = hashlib.sha256(rom_bytes).hexdigest()
 
-    sha256 = _hashlib.sha256(rom_bytes).hexdigest()
-    if len(rom_bytes) != EXPECTED_ROM_SIZE:
-        raise SystemExit(
-            f"ROM size mismatch: got {len(rom_bytes)}, expected {EXPECTED_ROM_SIZE}"
-        )
-    if sha256 != EXPECTED_ROM_SHA256:
-        raise SystemExit(
-            f"ROM SHA-256 mismatch: got {sha256}, expected {EXPECTED_ROM_SHA256}"
-        )
-    if digest != EXPECTED_ROM_SHA1:
-        raise SystemExit(
-            f"ROM SHA-1 mismatch: got {digest}, expected {EXPECTED_ROM_SHA1}"
-        )
-    if rom_bytes[0x0C:0x10] != EXPECTED_GAME_CODE:
-        raise SystemExit(
-            f"game code mismatch: got {rom_bytes[0x0C:0x10]!r}, "
-            f"expected {EXPECTED_GAME_CODE!r}"
-        )
-    if rom_bytes[0x00:0x0C] != EXPECTED_TITLE:
-        raise SystemExit(
-            f"game title mismatch: got {rom_bytes[0x00:0x0C]!r}, "
-            f"expected {EXPECTED_TITLE!r}"
-        )
-    if rom_bytes[0x1E] != EXPECTED_REVISION:
-        raise SystemExit(
-            f"ROM revision mismatch: got {rom_bytes[0x1E]}, "
-            f"expected {EXPECTED_REVISION}"
-        )
-
-    rom = ndspy.rom.NintendoDSRom(rom_bytes)
-    arm9_compressed = bytes(rom.arm9)
-    arm9 = code_compression.decompress(arm9_compressed)
+    unpack_error = (
+        "this ROM is not supported. The header matches Super Xros Wars Red "
+        "(Japan, TLTJ, revision 0), but the cartridge could not be unpacked."
+    )
+    try:
+        rom = ndspy.rom.NintendoDSRom(rom_bytes)
+        arm9_compressed = bytes(rom.arm9)
+        arm9 = code_compression.decompress(arm9_compressed)
+    except Exception:
+        print("unpack error: cartridge structure", file=sys.stderr)
+        reject(unpack_error)
     if len(arm9) < len(arm9_compressed):
         # ndspy returned something shorter than the ROM field: treat the
         # stored blob as raw (uncompressed ARM9; the first word is a real
@@ -165,13 +164,46 @@ def main() -> int:
         binary=arm7,
     )
 
+    try:
+        overlay_manifest = _write_overlays(args, rom, overlays_dir)
+    except Exception:
+        print("unpack error: overlays", file=sys.stderr)
+        reject(unpack_error)
+    (out / "overlays.json").write_text(
+        json.dumps(overlay_manifest, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    try:
+        verify_prepared_programs(out)
+    except RomRejected as exc:
+        reject(str(exc))
+    variant = classify_variant(digest)
+    write_identity(out / "rom-identity.json", sha1=digest, sha256=sha256, size=file_size)
+    kind = "clean dump" if variant == "retail" else "translation patch of the clean dump"
+    print(f"ROM verified: TLTJ revision 0, {kind}, file SHA-1 {digest}")
+    print(
+        f"ARM9: {len(arm9_compressed):,} bytes in ROM "
+        f"(compressed={arm9_was_compressed}) -> {len(arm9):,} bytes at "
+        f"0x{int(rom.arm9RamAddress):08X}, entry 0x{int(rom.arm9EntryAddress):08X}"
+    )
+    print(
+        f"ARM7: {len(arm7):,} bytes at 0x{int(rom.arm7RamAddress):08X}, "
+        f"entry 0x{int(rom.arm7EntryAddress):08X}"
+    )
+    print(f"ARM9 overlays: {len(overlay_manifest)} extracted and inventoried")
+    print(f"Prepared ignored inputs under {out}")
+    return 0
+
+
+def _write_overlays(args, rom, overlays_dir: Path) -> list[dict[str, object]]:
     overlay_manifest: list[dict[str, object]] = []
     for overlay_id, overlay in sorted(rom.loadArm9Overlays().items()):
         data = bytes(overlay.data)
         if len(data) != int(overlay.ramSize):
-            raise SystemExit(
-                f"overlay {overlay_id} length mismatch: "
-                f"{len(data)} != {overlay.ramSize}"
+            reject(
+                "this ROM is not supported. The header matches Super Xros Wars Red "
+                "(Japan, TLTJ, revision 0), but an overlay length does not match its table."
             )
         filename = f"arm9_overlay_{overlay_id:03d}.bin"
         (overlays_dir / filename).write_bytes(data)
@@ -223,25 +255,7 @@ def main() -> int:
                 "sha1": sha1(data),
             }
         )
-    (out / "overlays.json").write_text(
-        json.dumps(overlay_manifest, indent=2, ensure_ascii=False) + "\n",
-        encoding="utf-8",
-        newline="\n",
-    )
-
-    print(f"ROM verified: TLTJ revision {EXPECTED_REVISION}, SHA-1 {digest}")
-    print(
-        f"ARM9: {len(arm9_compressed):,} bytes in ROM "
-        f"(compressed={arm9_was_compressed}) -> {len(arm9):,} bytes at "
-        f"0x{int(rom.arm9RamAddress):08X}, entry 0x{int(rom.arm9EntryAddress):08X}"
-    )
-    print(
-        f"ARM7: {len(arm7):,} bytes at 0x{int(rom.arm7RamAddress):08X}, "
-        f"entry 0x{int(rom.arm7EntryAddress):08X}"
-    )
-    print(f"ARM9 overlays: {len(overlay_manifest)} extracted and inventoried")
-    print(f"Prepared ignored inputs under {out}")
-    return 0
+    return overlay_manifest
 
 
 if __name__ == "__main__":

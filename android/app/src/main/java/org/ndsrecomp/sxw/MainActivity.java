@@ -28,7 +28,6 @@ import java.util.Locale;
 
 public final class MainActivity extends Activity {
     private static final int OPEN_ROM = 7;
-    private static final String ROM_SHA1 = "aee7dadd31becf0b33c5ac857a2c13978cb16bec";
     static { System.loadLibrary("nds_runner"); }
     private static native int nativeRun(String dataDirectory, EmulationView view);
     private static native void nativePrepare();
@@ -72,7 +71,8 @@ public final class MainActivity extends Activity {
                 View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                         | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
         windows = new WindowInfoTrackerCallbackAdapter(WindowInfoTracker.getOrCreate(this));
-        showPicker("Select the matching, legally obtained game ROM (.nds). It stays in app storage.");
+        showPicker("Select the ROM this app was built from: Super Xros Wars Red (Japan), "
+                + "or that ROM with a text and graphics patch. It stays in app storage.");
         File existing = new File(getFilesDir(), "game.nds");
         if (existing.isFile()) verifyAndLaunch(existing, false);
     }
@@ -118,6 +118,23 @@ public final class MainActivity extends Activity {
         }, "rom-import").start();
     }
 
+    /** SHA-1 of the cartridge this APK was built from (clean dump or a data patch of it). */
+    private String expectedRomSha1() throws java.io.IOException {
+        byte[] buf = new byte[80];
+        int n;
+        try (InputStream in = getAssets().open("rom.sha1")) {
+            n = in.read(buf);
+        }
+        if (n < 40) throw new java.io.IOException("ROM identity asset is incomplete");
+        String hash = new String(buf, 0, 40, java.nio.charset.StandardCharsets.US_ASCII);
+        for (int i = 0; i < 40; i++) {
+            char c = hash.charAt(i);
+            boolean hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
+            if (!hex) throw new java.io.IOException("ROM identity asset is not a SHA-1");
+        }
+        return hash;
+    }
+
     private void verifyAndLaunch(File file, boolean imported) {
         // A previously imported ROM is checked on a worker as well.
         if (!imported && Thread.currentThread() == getMainLooper().getThread()) {
@@ -133,7 +150,10 @@ public final class MainActivity extends Activity {
             }
             StringBuilder actual = new StringBuilder();
             for (byte b : digest.digest()) actual.append(String.format(Locale.ROOT, "%02x", b & 0xff));
-            if (!ROM_SHA1.contentEquals(actual)) throw new IllegalArgumentException("ROM SHA-1 does not match this build");
+            if (!expectedRomSha1().contentEquals(actual)) {
+                throw new IllegalArgumentException(
+                        "ROM SHA-1 does not match this build. Use the same file you built the app from.");
+            }
             if (imported) {
                 File dest = new File(getFilesDir(), "game.nds");
                 java.nio.file.Files.move(file.toPath(), dest.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);

@@ -50,16 +50,25 @@ The APK contains the game, so it is built on your PC and never offered for downl
 
 ## Your ROM
 
-Only this exact dump is supported. The launcher checks it before building.
+The supported cartridge is *Digimon Story: Super Xros Wars Red* (Japan). The launcher checks it before building.
 
 | Field | Value |
 | --- | --- |
 | Game | Digimon Story: Super Xros Wars Red (Japan) |
 | Game code | `TLTJ`, revision 0 |
-| Size | 67,108,864 bytes (64 MiB) |
-| SHA-1 | `aee7dadd31becf0b33c5ac857a2c13978cb16bec` |
+| Internal title | `DXWTWILIGHT_` |
+| Clean size | 67,108,864 bytes (64 MiB) |
+| Clean SHA-1 | `aee7dadd31becf0b33c5ac857a2c13978cb16bec` |
 
-*Super Xros Wars Blue* (`TLUJ`) and fan translations are not supported yet.
+A translation patch of that dump is accepted when it changes text and graphics only. The patched file's SHA-1 (and, if the patch grew or trimmed the image, its size) will differ from the table. The build still requires all of the following:
+
+- game code `TLTJ`, revision 0, internal title `DXWTWILIGHT_`
+- a valid Nintendo DS header (logo checksum and header checksum)
+- the ARM9 program, the ARM7 program and the six ARM9 overlays byte-for-byte identical to the clean dump
+
+Apply the patch to your own dump, then select the patched `.nds`. The result is tied to that file: native code is enabled only for its SHA-1, and the in-game settings are applied only to that same file. To switch between the clean dump and a patched one, delete `rom\SXW.nds` and `game\`, start again and pick the other file. Your save in `save\` is kept. On Android, build the APK from that same file and copy that file to the phone.
+
+*Super Xros Wars Blue* (`TLUJ`) and any other game or region are rejected. A patch that rewrites the ARM9 or ARM7 program is rejected too.
 
 ## Screenshots
 
@@ -120,7 +129,7 @@ Not yet verified or not implemented:
 
 ## How it works
 
-1. The launcher checks your ROM (size and SHA-1) and unpacks the ARM9 and ARM7 programs.
+1. The launcher checks that your ROM is Super Xros Wars Red (Japan, `TLTJ`, revision 0) and that its game programs match the supported dump, then unpacks ARM9 and ARM7. A translation patch of that dump is accepted when those programs are unchanged.
 2. The [ndsrecomp](https://github.com/mstan/ndsrecomp) recompiler turns every function it finds into C. That is about 18,000 functions for ARM9, including code paths confirmed by recorded play. Each translated function checks that the bytes it was built from are still in memory, and falls back to the interpreter if they are not.
 3. clang compiles that C together with the framework's DS hardware runtime into `nds_runner.exe`. The runtime provides the 2D engines, a melonDS-derived 3D renderer, sound, timers, DMA and the cartridge.
 
@@ -138,7 +147,7 @@ No. The port boots with FreeBIOS, an open replacement that is bundled. In testin
 The release cannot contain the game, so your PC compiles it from your ROM once. The result is kept in `game\`.
 
 **Is there an English translation?**
-Not yet. The game is in Japanese. Only the original Japanese `TLTJ` ROM is supported.
+This project does not include one, and the game itself is in Japanese. If you have your own translation patch, apply it to your `TLTJ` revision 0 dump and select the patched ROM. Patches that only replace text and graphics are accepted. Patches that modify the ARM9 or ARM7 program are not. See [Your ROM](#your-rom).
 
 **Does it support *Super Xros Wars Blue*?**
 Not yet. Red and Blue are separate ROMs, and each one needs its own verified build data.

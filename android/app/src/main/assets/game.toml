@@ -1,3 +1,4 @@
+# sha1 is the clean dump. The APK build rewrites it to the ROM that was built.
 [game]
 name = "Digimon Story Super Xros Wars Red"
 sha1 = "aee7dadd31becf0b33c5ac857a2c13978cb16bec"

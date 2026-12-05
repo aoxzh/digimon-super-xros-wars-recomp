@@ -109,7 +109,7 @@ static BOOL pick_rom(wchar_t *out) {
     ofn.lpstrFilter = L"Nintendo DS ROM (*.nds)\0*.nds\0All files\0*.*\0";
     ofn.lpstrFile = out;
     ofn.nMaxFile = MAX_PATH;
-    ofn.lpstrTitle = L"Select your Digimon Story: Super Xros Wars Red (Japan) ROM";
+    ofn.lpstrTitle = L"Select Super Xros Wars Red (Japan, TLTJ). A text patch of this ROM is OK.";
     ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY;
     return GetOpenFileNameW(&ofn);
 }
@@ -454,8 +454,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmdline, int show) {
             MessageBoxW(NULL,
                 L"Welcome! This port needs your own copy of\n\n"
                 L"    Digimon Story: Super Xros Wars Red (Japan)\n\n"
-                L"as a .nds ROM file. It is checked, then the game is built from it once. "
-                L"Nothing is downloaded and the ROM never leaves this folder.",
+                L"as a .nds ROM file. A translation patch of that ROM is OK when it "
+                L"changes text and graphics only. The file is checked, then the game is "
+                L"built from it once. Nothing is downloaded and the ROM never leaves this folder.",
                 APP_TITLE, MB_OK | MB_ICONINFORMATION);
             if (!pick_rom(chosen)) return 0;
         }

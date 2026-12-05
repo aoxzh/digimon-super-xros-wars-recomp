@@ -1,5 +1,8 @@
 # Digimon Story: Super Xros Wars Red (Japan, TLTJ revision 0) runner settings.
 # The runner refuses any other cartridge before applying these settings.
+# The sha1, sha256 and rom_size below are the clean dump. A build from a
+# translation patch rewrites them to that file so the runner accepts it.
+# The ARM9 program, ARM7 program and overlays must still match the clean dump.
 
 [game]
 name = "Digimon Story Super Xros Wars Red"

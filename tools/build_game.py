@@ -27,9 +27,14 @@ import subprocess
 import sys
 import time
 
+from rom_identity import (
+    RomRejected,
+    inspect_header,
+    load_identity,
+    rewrite_game_toml,
+)
+
 PORT = Path(__file__).resolve().parents[1]
-ROM_SHA1 = "aee7dadd31becf0b33c5ac857a2c13978cb16bec"
-ROM_SIZE = 0x04000000
 MARKER = ".sxw-build"
 FIRMWARE_BANKS = (
     "fw_arm7_calibration_save", "fw_arm7_date_alarm_save",
@@ -82,14 +87,6 @@ def find_tool(explicit: Path | None, kit_rel: str, name: str, kit: Path | None) 
     return Path(found).resolve()
 
 
-def sha1_file(path: Path) -> str:
-    h = hashlib.sha1()
-    with path.open("rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
 def claim_dir(directory: Path) -> None:
     """Only ever write into a directory this driver created."""
     if directory.is_symlink():
@@ -118,7 +115,18 @@ class Runner:
                                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             out.write(f"==== {label}: exit {result.returncode} in {time.monotonic() - started:.1f}s\n")
         if result.returncode:
+            rejected = self._rejected_rom()
+            if rejected:
+                raise BuildError(rejected)
             raise BuildError(f"{label} failed (exit {result.returncode}); see {self.log}")
+
+    def _rejected_rom(self) -> str | None:
+        text = self.log.read_text(encoding="utf-8", errors="replace")
+        found = None
+        for line in text.splitlines():
+            if line.startswith("SXW_REJECT "):
+                found = line[len("SXW_REJECT "):].strip()
+        return found or None
 
 
 def emit_bank(run: Runner, recompiler: Path, config: Path, binary: Path, destination: Path,
@@ -160,7 +168,8 @@ def firmware_placeholders(directory: Path) -> list[tuple[Path, Path, str]]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--rom", type=Path, required=True, help="your own dump of the game (TLTJ, revision 0)")
+    parser.add_argument("--rom", type=Path, required=True,
+                        help="your TLTJ revision 0 dump, or that dump with a text and graphics patch")
     parser.add_argument("--out", type=Path, required=True, help="output folder (the launcher uses game\\)")
     parser.add_argument("--kit", type=Path, help="bundled toolchain folder (release builds)")
     parser.add_argument("--framework", type=Path, help="ndsrecomp source (default: <kit>/src/ndsrecomp)")
@@ -211,10 +220,11 @@ def main() -> int:
     sdl_dll = need_file(sdl / "bin/SDL3.dll", "SDL3.dll")
 
     rom = need_file(args.rom, "ROM")
-    if rom.stat().st_size != ROM_SIZE or sha1_file(rom) != ROM_SHA1:
-        raise BuildError(
-            "this ROM is not supported. Expected Digimon Story: Super Xros Wars Red "
-            f"(Japan, TLTJ, revision 0), {ROM_SIZE} bytes, SHA-1 {ROM_SHA1}.")
+    try:
+        with rom.open("rb") as handle:
+            inspect_header(handle.read(0x200), rom.stat().st_size)
+    except RomRejected as exc:
+        raise BuildError(str(exc)) from exc
 
     out = args.out.absolute()
     claim_dir(out)
@@ -242,6 +252,17 @@ def main() -> int:
 
     progress.step("Checking and unpacking your ROM")
     run("prepare", [sys.executable, PORT / "tools/prepare_sxw.py", "--rom", rom, "--out", inputs])
+    try:
+        identity = load_identity(inputs / "rom-identity.json")
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        raise BuildError(f"ROM identity was not written: {exc}") from exc
+    rom_sha1 = identity["sha1"]
+    if identity["variant"] == "data-patch":
+        print(
+            "Accepted a translation patch of Super Xros Wars Red (Japan, TLTJ, revision 0). "
+            f"File SHA-1 {rom_sha1}. The game programs match the supported dump.",
+            flush=True,
+        )
     if use_prebuilt:
         recompiler = need_file(Path(prebuilt), "nds_recompile")
     else:
@@ -282,8 +303,10 @@ def main() -> int:
         cmake, "-S", framework / "runner", "-B", runner_dir, *common,
         "-DNDS_SDL_BACKEND=SDL3", f"-DSDL3_DIR={(sdl / 'lib/cmake/SDL3').as_posix()}",
         f"-DCMAKE_PREFIX_PATH={sdl.as_posix()}", f"-DNDS_GENERATED_DIR={system.as_posix()}",
-        f"-DNDS_TITLE_BANK_DIR={banks.as_posix()}", f"-DNDS_TITLE_ROM_SHA1={ROM_SHA1}",
-        f"-DNDS_TITLE_BANK_DIRS={promotion.as_posix()}", f"-DNDS_TITLE_ROM_SHA1S={ROM_SHA1}",
+        # The runner registers these banks only for this file's SHA-1. The banks
+        # themselves were built from the retail programs, which a data patch keeps.
+        f"-DNDS_TITLE_BANK_DIR={banks.as_posix()}", f"-DNDS_TITLE_ROM_SHA1={rom_sha1}",
+        f"-DNDS_TITLE_BANK_DIRS={promotion.as_posix()}", f"-DNDS_TITLE_ROM_SHA1S={rom_sha1}",
         f"-DNDS_RECOMP_UI_ROOT={ui.as_posix()}",
         f"-DNDS_ENABLE_COMPUTE_RENDERER={'OFF' if args.software_3d else 'ON'}"])
 
@@ -295,10 +318,17 @@ def main() -> int:
     shutil.copy2(exe, out / exe.name)
     for dll in (sdl_dll, llvm / "libc++.dll", llvm / "libunwind.dll"):
         shutil.copy2(need_file(dll, dll.name), out / dll.name)
-    shutil.copy2(PORT / "game.toml", out / "game.toml")
+    game_toml = rewrite_game_toml(
+        (PORT / "game.toml").read_text(encoding="utf-8"),
+        sha1=rom_sha1, sha256=identity["sha256"], rom_size=identity["size"])
+    (out / "game.toml").write_text(game_toml, encoding="utf-8", newline="\n")
     (out / "bios").mkdir(exist_ok=True)
     stamp = {
-        "rom_sha1": ROM_SHA1,
+        "rom_sha1": rom_sha1,
+        "rom_sha256": identity["sha256"],
+        "rom_size": identity["size"],
+        "base_rom_sha1": identity["base_rom_sha1"],
+        "rom_variant": identity["variant"],
         "port_version": (PORT / "VERSION").read_text(encoding="utf-8").strip()
         if (PORT / "VERSION").is_file() else "dev",
         "built": time.strftime("%Y-%m-%d %H:%M:%S"),

@@ -29,6 +29,9 @@ from pathlib import Path
 
 TITLE = Path(__file__).resolve().parents[1]
 OWNER = "sxw-coverage-promotion-v1"
+# Program identity of the clean dump. A translation patch keeps these bytes, so
+# coverage banks stay stamped with this hash. The runner's registration key is
+# the full file hash and is chosen later, in build_game.py.
 ROM_SHA1 = "aee7dadd31becf0b33c5ac857a2c13978cb16bec"
 # Overlay banks are refused for this cartridge. A 2026-11-11 measurement run
 # sampled both overlay windows at guest

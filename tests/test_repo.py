@@ -33,11 +33,19 @@ class ConfigTests(unittest.TestCase):
         game = tomllib.loads((REPO / "game.toml").read_text(encoding="utf-8"))["game"]
         self.assertEqual(game["id"], "TLTJ")
         self.assertEqual(game["sha1"], ROM_SHA1)
+        self.assertEqual(game["sha256"], "8cdef262651828658a22b62c94ea0fc3e9509b09ede80de564d347eb4302cc94")
         self.assertEqual(game["rom_size"], 0x04000000)
+        asset = (REPO / "android/app/src/main/assets/rom.sha1").read_text(encoding="ascii").strip()
+        self.assertEqual(asset, ROM_SHA1)
+        self.assertIn(ROM_SHA1, (REPO / "android/app/src/main/cpp/CMakeLists.txt").read_text(encoding="utf-8"))
 
     def test_tools_agree_on_rom_identity(self):
-        for tool in ("tools/build_game.py", "tools/prepare_sxw.py", "tools/promote_coverage.py"):
-            self.assertIn(ROM_SHA1, (REPO / tool).read_text(encoding="utf-8"), tool)
+        identity = (REPO / "tools/rom_identity.py").read_text(encoding="utf-8")
+        self.assertIn(ROM_SHA1, identity)
+        for tool in ("tools/build_game.py", "tools/prepare_sxw.py", "tools/build_android.py"):
+            self.assertIn("rom_identity", (REPO / tool).read_text(encoding="utf-8"), tool)
+        self.assertIn(ROM_SHA1, (REPO / "tools/promote_coverage.py").read_text(encoding="utf-8"))
+        self.assertIn("tools/rom_identity.py", (REPO / "scripts/make_kit.py").read_text(encoding="utf-8"))
 
     def test_lock_files(self):
         kit = json.loads((REPO / "kit.lock.json").read_text(encoding="utf-8"))
