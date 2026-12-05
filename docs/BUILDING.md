@@ -18,7 +18,7 @@ Windows x64 is the only supported host for now.
 | [SDL3](https://github.com/libsdl-org/SDL/releases) mingw devel package | 3.4.18 |
 | git | any recent version |
 
-And your own ROM (see the README for the exact dump).
+And your own ROM: the clean `TLTJ` revision 0 dump, or that dump with a text and graphics translation patch (see the README). The build is tied to the file you pass.
 
 ## 1. Get the framework source
 

@@ -27,6 +27,8 @@ import time
 import urllib.request
 import zipfile
 
+from rom_identity import CLEAN_ROM_SHA1, binding_from_build_json, rewrite_game_toml
+
 PORT = Path(__file__).resolve().parents[1]
 APK_NAME = "DigimonSuperXrosWarsRecomp.apk"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -280,7 +282,28 @@ def main() -> int:
     project = at(game) / "android-project"
 
     progress.step("Preparing the Android project")
+    try:
+        binding = binding_from_build_json(game / "build.json")
+    except ValueError as exc:
+        raise BuildError(str(exc)) from exc
+    # Native banks register only for this file. Gradle's CMake inherits the
+    # environment; the copied project is also rewritten so a dropped variable
+    # still binds the same cartridge.
+    env["SXW_ROM_SHA1"] = binding["sha1"]
     shutil.copytree(PORT / "android", project, dirs_exist_ok=True)
+    assets = project / "app/src/main/assets"
+    toml_path = assets / "game.toml"
+    toml_path.write_text(
+        rewrite_game_toml(toml_path.read_text(encoding="utf-8"), sha1=binding["sha1"],
+                          sha256=binding["sha256"], rom_size=binding["size"]),
+        encoding="utf-8", newline="\n")
+    (assets / "rom.sha1").write_text(binding["sha1"] + "\n", encoding="ascii", newline="\n")
+    cmake_path = project / "app/src/main/cpp/CMakeLists.txt"
+    cmake_text = cmake_path.read_text(encoding="utf-8")
+    if CLEAN_ROM_SHA1 not in cmake_text:
+        raise BuildError("Android CMakeLists.txt is missing the ROM SHA-1")
+    cmake_path.write_text(cmake_text.replace(CLEAN_ROM_SHA1, binding["sha1"]),
+                          encoding="utf-8", newline="\n")
     (project / "local.properties").write_text(f"sdk.dir={sdk.as_posix()}\n", encoding="utf-8")
     version = (PORT / "VERSION").read_text(encoding="utf-8").strip() if (PORT / "VERSION").is_file() else "0.0.0"
     major, minor, patch = (int(x) for x in (version.split(".") + ["0", "0"])[:3])

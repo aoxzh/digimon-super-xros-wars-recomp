@@ -4,7 +4,7 @@
 
 A Nintendo DS has two ARM CPUs. The **ARM9** (ARMv5TE) runs the game. The **ARM7** (ARMv4T) handles sound, touch, the real-time clock and Wi-Fi. An emulator decodes and runs their instructions one at a time while the game is running. This port does that work **ahead of time** instead:
 
-1. **Prepare.** [`tools/prepare_sxw.py`](../tools/prepare_sxw.py) checks the ROM's size, SHA-1, SHA-256, game code, title and revision. It then decompresses the ARM9 program (1,145,912 bytes, loaded at `0x02000000`) and extracts the ARM7 program and the six ARM9 overlays.
+1. **Prepare.** [`tools/prepare_sxw.py`](../tools/prepare_sxw.py) checks that the file is a valid Nintendo DS cartridge of Super Xros Wars Red (Japan, `TLTJ`, revision 0, internal title `DXWTWILIGHT_`) and that its ARM9 program, ARM7 program and overlays match the clean dump. A translation patch may change the full-file SHA-1 and the file size; it may not change those programs. The tool then decompresses the ARM9 program (1,145,912 bytes, loaded at `0x02000000`) and extracts the ARM7 program and the six ARM9 overlays.
 2. **Find and translate.** The [ndsrecomp](https://github.com/mstan/ndsrecomp) recompiler walks the code from its entry points and turns each function into a C function. Recompiling the main images leaves no unsupported instructions.
 3. **Promote reviewed coverage.** Static analysis cannot find every function, for example code reached only through function pointers. [`tools/promote_coverage.py`](../tools/promote_coverage.py) adds three more banks from addresses that were seen executing during real play:
    - one ARM9 bank with 10,954 reviewed entry points (about 18,000 functions in total)
